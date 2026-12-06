@@ -9,26 +9,27 @@ import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import LoadingState from "@/components/LoadingState";
 import RoleSelector from "@/components/RoleSelector";
+import SettingsModal from "@/components/SettingsModal";
 import SpaceSwitch from "@/components/SpaceSwitch";
 import StatusColumn from "@/components/StatusColumn";
 import TaskModal from "@/components/TaskModal";
 import UpgradeModal from "@/components/UpgradeModal";
-import SettingsModal from "@/components/SettingsModal";
 import { useTasks } from "@/hooks/useTasks";
-import { todayISO } from "@/lib/dates";
 import { countBySpace } from "@/lib/api";
+import { todayISO } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { Role, Space, Status, Task } from "@/lib/types";
 
 const COLUMNS: Status[] = ["todo", "doing", "done"];
+const NAME_KEY = "team-planner:name";
 
 export default function Home() {
   const [space, setSpace] = useState<Space>("personal");
   const [role, setRole] = useState<Role>("owner");
   const effectiveRole: Role = space === "personal" ? "owner" : role;
 
-    const {
-    byStatus, count, percentDone,
+  const {
+    byStatus, count,
     isLoading, isError, isEmpty, loadError, reload,
     add, edit, toggleComplete, remove,
     saving, busyIds, actionError, dismissError,
@@ -42,17 +43,14 @@ export default function Home() {
     team: 0,
   });
 
+  const [name, setName] = useState("Alex");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const canAdd = can(space, effectiveRole, "add");
 
   // Edit uses busyIds, add uses `saving`. Merge them for the modal.
   const modalSaving =
     saving || (editing !== null && busyIds.includes(editing.id));
-
-  function openAdd() {
-    dismissError();
-    setEditing(null);
-    setModalOpen(true);
-  }
 
   function openEdit(task: Task) {
     dismissError();
@@ -60,7 +58,7 @@ export default function Home() {
     setModalOpen(true);
   }
 
-    // Task typed in the bar: today's date, To Do, Medium
+  // Task typed in the bar: today's date, To Do, Medium
   function quickAdd(title: string) {
     void add({
       title,
@@ -74,13 +72,10 @@ export default function Home() {
     document.getElementById("quick-add-input")?.focus();
   }
 
-    const [name, setName] = useState("Alex");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  // load the saved name after mount (avoids a hydration mismatch)
+  // Load the saved name after mount (avoids a hydration mismatch)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("team-planner:name");
+      const saved = localStorage.getItem(NAME_KEY);
       if (saved) setName(saved);
     } catch {}
   }, []);
@@ -88,7 +83,7 @@ export default function Home() {
   function saveName(next: string) {
     setName(next);
     try {
-      localStorage.setItem("team-planner:name", next);
+      localStorage.setItem(NAME_KEY, next);
     } catch {}
   }
 
@@ -112,9 +107,9 @@ export default function Home() {
     wasSaving.current = modalSaving;
   }, [modalSaving, actionError]);
 
-    return (
-    <div className="mx-auto max-w-[1240px] px-4 pb-[140px] pt-4 desk:px-6 desk:pb-[150px] desk:pt-6">
-            <Header
+  return (
+    <div className="mx-auto max-w-[1240px] px-4 pb-[calc(150px+env(safe-area-inset-bottom))] pt-0 desk:px-6 desk:pb-[170px]">
+      <Header
         count={count}
         userInitial={name.charAt(0).toUpperCase()}
         onAvatarClick={() => setSettingsOpen(true)}
@@ -122,28 +117,28 @@ export default function Home() {
 
       <main>
         <Hero
-           name={name}
+          name={name}
           space={space}
           done={byStatus.done.length}
           doing={byStatus.doing.length}
           total={count}
         />
 
-        <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-4 desk:mt-9">
+        <div className="mt-8 flex flex-col items-stretch gap-4 desk:mt-16 desk:flex-row desk:flex-wrap desk:items-center desk:gap-x-5">
           <SpaceSwitch space={space} counts={counts} onChange={setSpace} />
           {space === "team" && <RoleSelector role={role} onChange={setRole} />}
-          <p className="w-full text-[17px] text-muted desk:ml-auto desk:w-auto">
+          <p className="text-center text-base text-muted desk:ml-auto desk:text-right desk:text-[17px]">
             Total Tasks <strong className="ml-1 text-ink">{count}</strong>
           </p>
         </div>
 
-                {isLoading && <LoadingState />}
+        {isLoading && <LoadingState />}
 
         {isError && <ErrorState message={loadError ?? ""} onRetry={reload} />}
 
         {!isLoading && !isError && (
           <>
-            <div className="mt-6 grid grid-cols-1 gap-9 desk:mt-7 desk:grid-cols-3 desk:gap-10">
+            <div className="mt-8 grid grid-cols-1 gap-8 desk:mt-12 desk:grid-cols-3 desk:gap-10">
               {COLUMNS.map((s) => (
                 <StatusColumn
                   key={s}
@@ -166,7 +161,7 @@ export default function Home() {
         )}
       </main>
 
-            <AddTaskBar
+      <AddTaskBar
         visible={canAdd}
         isFull={isFull}
         saving={saving}
@@ -174,23 +169,25 @@ export default function Home() {
         onUpgrade={openUpgrade}
       />
 
-            <TaskModal
+      <TaskModal
         open={modalOpen}
         task={editing}
         saving={modalSaving}
         error={actionError}
         canDelete={can(space, effectiveRole, "delete")}
-        onSubmit={(input) =>
-          editing ? edit(editing.id, input) : Promise.resolve(false)
-        }
+        onSubmit={(input) => (editing ? edit(editing.id, input) : add(input))}
         onDelete={remove}
         onClose={() => setModalOpen(false)}
         onDismissError={dismissError}
       />
 
-      <UpgradeModal open={upgradeOpen} space={space} onClose={closeUpgrade} />
+      <UpgradeModal
+        open={upgradeOpen}
+        space={space}
+        onClose={closeUpgrade}
+      />
 
-            <SettingsModal
+      <SettingsModal
         open={settingsOpen}
         name={name}
         count={count}

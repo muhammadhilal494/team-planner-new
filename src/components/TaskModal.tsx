@@ -1,7 +1,9 @@
 "use client";
 
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
 import { ActionError } from "@/hooks/useTasks";
+import { todayISO } from "@/lib/dates";
 import {
   Priority,
   PRIORITY_LABEL,
@@ -13,7 +15,7 @@ import {
 
 interface Props {
   open: boolean;
-  task: Task | null;
+  task: Task | null; // null = add mode
   saving: boolean;
   error: ActionError | null;
   canDelete: boolean;
@@ -27,7 +29,8 @@ const STATUSES: Status[] = ["todo", "doing", "done"];
 const PRIORITIES: Priority[] = ["low", "medium", "high"];
 const MAX_TITLE = 80;
 
-/* Segmented control used for Status and Priority */
+const ROW_LABEL = "text-[15px] font-medium text-muted desk:text-[17px] desk:font-normal";
+
 function Segmented<T extends string>({
   label,
   value,
@@ -59,7 +62,7 @@ function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="inline-flex gap-1 justify-self-start rounded-2xl bg-chip p-1"
+      className="flex w-full gap-1 rounded-2xl bg-chip p-1 desk:inline-flex desk:w-auto desk:justify-self-start"
     >
       {options.map((o) => {
         const active = o === value;
@@ -71,8 +74,10 @@ function Segmented<T extends string>({
             aria-checked={active}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o)}
-            className={`rounded-xl px-4 py-2.5 text-base font-medium transition-colors desk:px-5 ${
-              active ? "bg-white text-ink shadow-sm" : "text-muted"
+            className={`min-h-11 flex-1 rounded-xl px-3 text-base font-medium transition-all duration-200 desk:flex-none desk:px-5 ${
+              active
+                ? "bg-white text-ink shadow-[0_2px_8px_rgba(20,19,16,0.12)]"
+                : "text-muted hover:text-ink"
             }`}
           >
             {names[o]}
@@ -95,12 +100,14 @@ export default function TaskModal({
   onDismissError,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const keyboard = useKeyboardOffset();
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [status, setStatus] = useState<Status>("todo");
   const [priority, setPriority] = useState<Priority>("medium");
   const [touched, setTouched] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+
+  const isEdit = task !== null;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -109,15 +116,14 @@ export default function TaskModal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // Fill the form from the task each time the popup opens
+  // Fill the form each time the popup opens
   useEffect(() => {
-    if (!open || !task) return;
-    setTitle(task.title);
-    setDueDate(task.dueDate ?? "");
-    setStatus(task.status);
-    setPriority(task.priority);
+    if (!open) return;
+    setTitle(task?.title ?? "");
+    setDueDate(task ? task.dueDate ?? "" : todayISO()); // add mode = today
+    setStatus(task?.status ?? "todo");
+    setPriority(task?.priority ?? "medium");
     setTouched(false);
-    setConfirming(false);
   }, [open, task]);
 
   const trimmed = title.trim();
@@ -130,7 +136,7 @@ export default function TaskModal({
 
   async function handleDone() {
     setTouched(true);
-    if (!task || !trimmed || saving) return;
+    if (!trimmed || saving) return;
 
     const next: TaskInput = {
       title: trimmed,
@@ -139,14 +145,14 @@ export default function TaskModal({
       priority,
     };
 
-    const changed =
-      next.title !== task.title ||
-      next.dueDate !== task.dueDate ||
-      next.status !== task.status ||
-      next.priority !== task.priority;
-
-    // Nothing changed: just close, no request needed
-    if (!changed) {
+    // Edit with no changes: just close
+    if (
+      task &&
+      next.title === task.title &&
+      next.dueDate === task.dueDate &&
+      next.status === task.status &&
+      next.priority === task.priority
+    ) {
       handleClose();
       return;
     }
@@ -164,8 +170,9 @@ export default function TaskModal({
   return (
     <dialog
       ref={ref}
-      aria-label="Edit task"
-      className="m-auto mb-0 w-full max-w-full rounded-b-none rounded-t-[28px] border-0 bg-surface p-6 pb-[calc(24px+env(safe-area-inset-bottom))] text-ink shadow-[0_30px_80px_rgba(20,19,16,0.3)] backdrop:bg-ink/45 desk:mb-auto desk:w-[min(540px,calc(100%-32px))] desk:rounded-[28px] desk:p-8"
+      style={{ marginBottom: keyboard || undefined }}
+      aria-label={isEdit ? "Edit task" : "New task"}
+      className="m-auto mb-0 max-h-[100dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-b-none rounded-t-[32px] border-0 bg-surface p-6 pb-[calc(24px+env(safe-area-inset-bottom))] text-ink shadow-[0_30px_80px_rgba(20,19,16,0.3)] backdrop:bg-ink/45 backdrop:backdrop-blur-[2px] desk:mb-auto desk:w-[min(540px,calc(100%-32px))] desk:rounded-[28px] desk:p-8"
       onCancel={(e) => {
         e.preventDefault();
         if (!saving) handleClose();
@@ -174,6 +181,12 @@ export default function TaskModal({
         if (e.target === ref.current && !saving) handleClose();
       }}
     >
+      {/* Grab handle (mobile only) */}
+      <div
+        className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-line desk:hidden"
+        aria-hidden="true"
+      />
+
       <form
         className="flex flex-col"
         noValidate
@@ -182,7 +195,9 @@ export default function TaskModal({
           void handleDone();
         }}
       >
-        <p className="text-[17px] text-muted">Edit task</p>
+        <p className="text-base text-muted desk:text-[17px]">
+          {isEdit ? "Edit task" : "New task"}
+        </p>
 
         <input
           type="text"
@@ -191,14 +206,16 @@ export default function TaskModal({
           value={title}
           maxLength={MAX_TITLE}
           placeholder="Task title"
+          autoFocus={!isEdit}
+          autoComplete="off"
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => setTouched(true)}
-          className="mt-1 w-full border-b-2 border-transparent bg-transparent pb-1 text-[32px] font-semibold leading-tight tracking-tight outline-none placeholder:text-muted/60 focus:border-line aria-[invalid=true]:border-coral"
+          className="mt-1 w-full border-b-2 border-transparent bg-transparent pb-1.5 text-[28px] font-semibold leading-tight tracking-tight outline-none transition-colors placeholder:text-muted/50 focus:border-line aria-[invalid=true]:border-coral desk:text-[32px]"
         />
-        {titleError && <p className="mt-1 text-sm text-coral">{titleError}</p>}
+        {titleError && <p className="mt-1.5 text-sm text-coral">{titleError}</p>}
 
-        <div className="mt-7 grid grid-cols-[88px_1fr] items-center gap-x-4 gap-y-3 desk:grid-cols-[110px_1fr]">
-          <span className="text-[17px] text-muted">Status</span>
+        <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-2 desk:mt-7 desk:grid-cols-[110px_1fr] desk:items-center desk:gap-y-3">
+          <span className={ROW_LABEL}>Status</span>
           <Segmented
             label="Status"
             value={status}
@@ -207,7 +224,7 @@ export default function TaskModal({
             onChange={setStatus}
           />
 
-          <span className="text-[17px] text-muted">Priority</span>
+          <span className={`${ROW_LABEL} mt-3 desk:mt-0`}>Priority</span>
           <Segmented
             label="Priority"
             value={priority}
@@ -216,7 +233,7 @@ export default function TaskModal({
             onChange={setPriority}
           />
 
-          <label htmlFor="task-due" className="text-[17px] text-muted">
+          <label htmlFor="task-due" className={`${ROW_LABEL} mt-3 desk:mt-0`}>
             Due date
           </label>
           <input
@@ -224,13 +241,13 @@ export default function TaskModal({
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="w-full max-w-[240px] justify-self-start rounded-xl bg-chip px-4 py-3 text-base"
+            className="min-h-12 w-full rounded-2xl bg-chip px-4 text-base outline-none transition-shadow focus:ring-2 focus:ring-coral/60 desk:max-w-[240px] desk:justify-self-start"
           />
         </div>
 
         {error && (
           <div
-            className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-coral-soft px-3.5 py-3 text-sm text-coral"
+            className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-coral-soft px-4 py-3 text-sm text-coral"
             role="alert"
           >
             <span>{error.message}</span>
@@ -238,54 +255,31 @@ export default function TaskModal({
               type="button"
               disabled={saving}
               onClick={error.retry}
-              className="rounded-full border border-coral/40 px-3 py-[7px] text-sm font-medium"
+              className="min-h-9 flex-none rounded-full border border-coral/40 px-4 font-medium disabled:opacity-50"
             >
               Retry
             </button>
           </div>
         )}
 
-        <div className="mt-8 flex items-center justify-between gap-3">
-          {canDelete ? (
-            confirming ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleDelete()}
-                  className="rounded-full bg-coral px-4 py-2.5 text-[15px] font-semibold text-white disabled:opacity-50"
-                >
-                  Yes, delete
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setConfirming(false)}
-                  className="rounded-full border border-line px-4 py-2.5 text-[15px] font-medium"
-                >
-                  Keep
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setConfirming(true)}
-                className="text-[19px] font-medium text-[#b23a26] disabled:opacity-50"
-              >
-                Delete
-              </button>
-            )
-          ) : (
-            <span />
+        <div className="mt-7 flex items-center gap-3 desk:mt-8">
+          {isEdit && canDelete && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleDelete()}
+              className="min-h-12 flex-none rounded-2xl px-4 text-[17px] font-medium text-[#b23a26] transition-colors hover:bg-coral-soft disabled:opacity-50 desk:text-[19px]"
+            >
+              Delete
+            </button>
           )}
 
           <button
             type="submit"
             disabled={saving}
-            className="rounded-2xl bg-ink px-8 py-4 text-[19px] font-semibold text-white disabled:opacity-60"
+            className="ml-auto min-h-12 flex-1 rounded-2xl bg-ink px-8 text-[17px] font-semibold text-white shadow-[0_10px_24px_rgba(20,19,16,0.25)] transition-transform active:scale-[0.98] disabled:opacity-60 desk:flex-none desk:text-[19px]"
           >
-            {saving ? "Saving…" : "Done"}
+            {saving ? "Saving…" : isEdit ? "Done" : "Add task"}
           </button>
         </div>
       </form>

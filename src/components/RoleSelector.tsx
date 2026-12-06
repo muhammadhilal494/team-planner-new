@@ -20,7 +20,8 @@ export default function RoleSelector({ role, onChange }: Props) {
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     let next = index;
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (index + 1) % ROLES.length;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown")
+      next = (index + 1) % ROLES.length;
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp")
       next = (index - 1 + ROLES.length) % ROLES.length;
     else return;
@@ -29,38 +30,40 @@ export default function RoleSelector({ role, onChange }: Props) {
   }
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 desk:w-auto">
-      <span className="text-[17px] text-muted">Role</span>
+    <div className="flex w-full flex-col items-center gap-2 desk:w-auto desk:flex-row desk:gap-4">
+      <div className="flex w-full items-center gap-3 desk:w-auto desk:gap-4">
+        <span className="text-base text-muted desk:text-[17px]">Role</span>
 
-      <div
-        className="inline-flex gap-1 rounded-full bg-chip p-1.5"
-        role="radiogroup"
-        aria-label="Test as role"
-        onKeyDown={onKeyDown}
-      >
-        {ROLES.map((r) => {
-          const active = r.id === role;
-          return (
-            <button
-              key={r.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onChange(r.id)}
-              className={`rounded-full px-4 py-2.5 text-base font-medium transition-colors desk:px-6 ${
-                active
-                  ? "bg-surface text-ink shadow-sm ring-1 ring-line"
-                  : "text-muted"
-              }`}
-            >
-              {r.label}
-            </button>
-          );
-        })}
+        <div
+          className="flex flex-1 gap-1 rounded-full bg-chip p-1.5 desk:inline-flex desk:flex-none"
+          role="radiogroup"
+          aria-label="Test as role"
+          onKeyDown={onKeyDown}
+        >
+          {ROLES.map((r) => {
+            const active = r.id === role;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onChange(r.id)}
+                className={`flex-1 rounded-full px-3 py-2.5 text-[15px] font-medium transition-all duration-200 desk:flex-none desk:px-6 desk:text-base ${
+                  active
+                    ? "bg-surface text-ink shadow-[0_4px_12px_rgba(20,19,16,0.12)] ring-2 ring-coral"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {r.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <span className="text-[15px] text-muted" aria-live="polite">
+      <span className="text-sm text-muted desk:text-[15px]" aria-live="polite">
         {current.hint}
       </span>
     </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Status, Task } from "@/lib/types";
 import { formatDue } from "@/lib/dates";
 
@@ -16,13 +15,13 @@ interface Props {
 }
 
 const CARD_STYLE: Record<Status, string> = {
-  todo: "border-line bg-surface",
-  doing: "border-coral bg-surface",
+  todo: "border-line bg-surface shadow-[0_2px_10px_rgba(20,19,16,0.04)]",
+  doing: "border-coral/70 bg-surface shadow-[0_6px_18px_rgba(217,81,58,0.10)]",
   done: "border-line bg-transparent",
 };
 
 const CHECK_STYLE: Record<Status, string> = {
-  todo: "border-[#b9b6af]",
+  todo: "border-[#b9b6af] hover:border-ink",
   doing: "border-coral border-r-transparent",
   done: "border-ink bg-ink",
 };
@@ -37,20 +36,34 @@ export default function TaskCard({
   onEdit,
   onDelete,
 }: Props) {
-  const [confirming, setConfirming] = useState(false);
   const done = task.status === "done";
   const due = formatDue(task.dueDate, done);
+  const showHigh = task.priority === "high" && !done;
 
-  const titleClass = `text-left text-[19px] font-medium leading-snug [overflow-wrap:anywhere] ${
+  const titleClass = `text-left text-[18px] font-medium leading-snug [overflow-wrap:anywhere] desk:text-[19px] ${
     done ? "text-muted line-through" : ""
   }`;
 
   return (
     <article
       aria-busy={busy}
-      className={`flex items-start gap-3.5 rounded-[20px] border p-[18px] transition-opacity ${
+      role={canEdit ? "button" : undefined}
+      tabIndex={canEdit ? 0 : undefined}
+      onClick={() => {
+        if (canEdit && !busy) onEdit(task);
+      }}
+      onKeyDown={(e) => {
+        if (!canEdit || busy || e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onEdit(task);
+        }
+      }}
+      className={`group flex items-start gap-3.5 rounded-[20px] border p-4 transition-all duration-200 desk:p-[18px] ${
         CARD_STYLE[task.status]
-      } ${busy ? "opacity-50" : ""}`}
+      } ${canEdit ? "cursor-pointer" : ""} ${
+        busy ? "opacity-50" : "hover:-translate-y-0.5"
+      }`}
     >
       <button
         type="button"
@@ -58,8 +71,11 @@ export default function TaskCard({
         aria-checked={done}
         aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
         disabled={!canComplete || busy}
-        onClick={() => onToggle(task)}
-        className={`mt-px grid size-7 flex-none place-items-center rounded-full border-2 text-white disabled:opacity-60 ${
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle(task);
+        }}
+        className={`mt-px grid size-7 flex-none place-items-center rounded-full border-2 text-white transition-colors disabled:opacity-60 ${
           CHECK_STYLE[task.status]
         }`}
       >
@@ -73,73 +89,48 @@ export default function TaskCard({
       </button>
 
       <div className="min-w-0 flex-1">
-        {canEdit ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onEdit(task)}
-            className={`${titleClass} underline-offset-[3px] hover:underline`}
-          >
-            {task.title}
-          </button>
-        ) : (
-          <p className={titleClass}>{task.title}</p>
-        )}
+        <p className={titleClass}>{task.title}</p>
 
-        {due && (
+        {(due || showHigh) && (
           <div className="mt-3 flex flex-wrap gap-2">
-            <span
-              className={`rounded-lg px-3 py-1.5 text-[15px] ${
-                due.overdue
-                  ? "bg-coral-soft font-medium text-coral"
-                  : "bg-chip text-muted"
-              }`}
-            >
-              {due.label}
-            </span>
+            {due && (
+              <span
+                className={`rounded-lg px-3 py-1.5 text-sm desk:text-[15px] ${
+                  due.overdue
+                    ? "bg-coral-soft font-medium text-coral"
+                    : "bg-chip text-muted"
+                }`}
+              >
+                {due.label}
+              </span>
+            )}
+            {showHigh && (
+              <span className="flex items-center gap-1.5 rounded-lg bg-coral-soft px-3 py-1.5 text-sm font-medium text-coral desk:text-[15px]">
+                <span className="size-1.5 rounded-full bg-coral" aria-hidden="true" />
+                High
+              </span>
+            )}
           </div>
         )}
       </div>
 
       {canDelete && (
-        <div className="flex flex-none gap-1.5">
-          {confirming ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setConfirming(false);
-                  onDelete(task.id);
-                }}
-                className="rounded-full border border-coral bg-coral px-3 py-[7px] text-sm font-medium text-white"
-              >
-                Delete
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="rounded-full border border-line px-3 py-[7px] text-sm font-medium"
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              aria-label={`Delete "${task.title}"`}
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-              className="grid size-9 place-items-center rounded-[10px] text-muted hover:bg-chip hover:text-coral"
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
-                   stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-                   strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
-              </svg>
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          aria-label={`Delete "${task.title}"`}
+          disabled={busy}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(task.id);
+          }}
+          className="-mr-1 -mt-1 grid size-10 flex-none place-items-center rounded-xl text-muted transition-colors hover:bg-coral-soft hover:text-coral active:bg-coral-soft"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+               stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+               strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
+          </svg>
+        </button>
       )}
     </article>
   );

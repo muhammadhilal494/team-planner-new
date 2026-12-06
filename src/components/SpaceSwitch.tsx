@@ -23,7 +23,7 @@ export default function SpaceSwitch({ space, counts, onChange }: Props) {
 
   return (
     <div
-      className="inline-flex w-full gap-1 rounded-full bg-chip p-[7px] desk:w-auto"
+      className="flex w-full gap-1 rounded-full bg-chip p-1.5 desk:inline-flex desk:w-auto desk:p-[7px]"
       role="tablist"
       aria-label="Space"
       onKeyDown={onKeyDown}
@@ -38,13 +38,15 @@ export default function SpaceSwitch({ space, counts, onChange }: Props) {
             aria-selected={active}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className={`flex flex-1 items-center justify-center gap-2.5 rounded-full px-4 py-[13px] text-[17px] font-medium transition-colors desk:flex-none desk:px-8 desk:py-3.5 desk:text-[19px] ${
-              active ? "bg-ink text-white" : "text-muted"
+            className={`flex flex-1 items-center justify-center gap-2.5 rounded-full px-4 py-3 text-[17px] font-medium transition-all duration-200 desk:flex-none desk:px-8 desk:py-3.5 desk:text-[19px] ${
+              active
+                ? "bg-ink text-white shadow-[0_8px_20px_rgba(20,19,16,0.25)]"
+                : "text-muted hover:text-ink"
             }`}
           >
             {tab.label}
             <span
-              className={`grid h-[26px] min-w-[26px] place-items-center rounded-full px-[7px] text-[13px] ${
+              className={`grid h-[24px] min-w-[24px] place-items-center rounded-full px-[7px] text-[13px] ${
                 active ? "bg-white/20" : "bg-black/[0.08]"
               }`}
             >

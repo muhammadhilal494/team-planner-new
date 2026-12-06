@@ -31,15 +31,17 @@ export default function Hero({ name, space, done, doing, total }: Props) {
   }, []);
 
   return (
-    <section className="mt-8 flex flex-col items-start gap-6 desk:mt-12 desk:flex-row desk:items-center desk:justify-between desk:gap-8">
+    <section className="mt-8 flex flex-col items-center gap-8 text-center desk:mt-[88px] desk:flex-row desk:justify-between desk:gap-8 desk:text-left">
       <div className="@container w-full min-w-0 desk:w-auto desk:flex-1">
-        <p className="mb-3 text-lg text-muted">{today || "\u00A0"}</p>
+        <p className="mb-3 text-base text-muted desk:mb-[18px] desk:text-lg">
+          {today || "\u00A0"}
+        </p>
 
-        <h1 className="whitespace-nowrap text-[clamp(34px,9.2cqw,112px)] font-bold leading-[0.95] tracking-[-0.055em]">
+        <h1 className="whitespace-nowrap text-[clamp(24px,9.2cqw,112px)] font-bold leading-[0.95] tracking-[-0.055em]">
           Welcome back, <span className="text-coral">{name}</span>
         </h1>
 
-        <p className="mt-4 max-w-[680px] text-[clamp(17px,2vw,24px)] leading-[1.4] text-muted">
+        <p className="mx-auto mt-5 max-w-[34ch] text-[17px] leading-[1.45] text-muted desk:mx-0 desk:mt-7 desk:max-w-[560px] desk:text-[clamp(18px,2vw,24px)] desk:leading-[1.4]">
           {SUBTITLE[space]}
         </p>
       </div>

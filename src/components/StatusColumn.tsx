@@ -9,10 +9,10 @@ interface Props {
   space: Space;
   role: Role;
   busyIds: string[];
+  hideEmpty?: boolean;
   onToggle: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (id: string) => void;
-  hideEmpty?: boolean;
 }
 
 const COUNT_COLOR: Record<Status, string> = {
@@ -33,6 +33,12 @@ const DOT_STYLE: Record<Status, string> = {
   done: "border-ink",
 };
 
+const EMPTY_TEXT: Record<Status, string> = {
+  todo: "Nothing to do",
+  doing: "Nothing in progress",
+  done: "Nothing done yet",
+};
+
 export default function StatusColumn({
   status,
   tasks,
@@ -40,40 +46,45 @@ export default function StatusColumn({
   space,
   role,
   busyIds,
+  hideEmpty = false,
   onToggle,
   onEdit,
   onDelete,
-  hideEmpty = false,
 }: Props) {
   const share = total ? (tasks.length / total) * 100 : 0;
 
   return (
     <section aria-label={STATUS_LABEL[status]} className="min-w-0">
-      <div
-        className={`text-[56px] font-semibold leading-none tracking-[-0.04em] desk:text-[clamp(56px,7.2vw,88px)] ${COUNT_COLOR[status]}`}
-      >
-        {tasks.length}
+      {/* Mobile: number and label on one row. Desktop: number above label. */}
+      <div className="flex items-center gap-4 desk:block">
+        <div
+          className={`font-mono text-[48px] font-semibold leading-none desk:text-[clamp(64px,9vw,104px)] ${COUNT_COLOR[status]}`}
+        >
+          {tasks.length}
+        </div>
+
+        <h2 className="flex items-center gap-2.5 text-[19px] font-medium desk:mt-5">
+          <span
+            className={`size-4 rounded-full border-2 ${DOT_STYLE[status]}`}
+            aria-hidden="true"
+          />
+          {STATUS_LABEL[status]}
+        </h2>
       </div>
 
-      <h2 className="mt-4 flex items-center gap-2.5 text-[18px] font-medium">
+      <div className="mb-4 mt-3 h-0.5 rounded-full bg-line desk:mb-5 desk:mt-4" aria-hidden="true">
         <span
-          className={`size-4 rounded-full border-2 ${DOT_STYLE[status]}`}
-          aria-hidden="true"
-        />
-        {STATUS_LABEL[status]}
-      </h2>
-
-      <div className="mb-5 mt-4 h-0.5 bg-line" aria-hidden="true">
-        <span
-          className={`block h-full transition-[width] duration-[400ms] ${BAR_COLOR[status]}`}
+          className={`block h-full rounded-full transition-[width] duration-500 ${BAR_COLOR[status]}`}
           style={{ width: `${share}%` }}
         />
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-3 desk:gap-3.5">
         {tasks.length === 0 ? (
           hideEmpty ? null : (
-            <p className="px-0.5 py-2 text-[15px] text-muted">Nothing here</p>
+            <p className="rounded-[20px] border-2 border-dashed border-line px-4 py-6 text-center text-[17px] text-muted desk:py-8 desk:text-[19px]">
+              {EMPTY_TEXT[status]}
+            </p>
           )
         ) : (
           tasks.map((task) => (
